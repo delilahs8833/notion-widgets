@@ -237,22 +237,10 @@
           "note": "인터뷰 4곳·조례안 완료 · 보고서 초안·1/4·1/7 인터뷰"
         },
         {
-          "label": "#3 BI 콘텐츠",
-          "status": "대기",
-          "percent": 10,
-          "note": "로컬 폴더 이관 완료 · 2027년 1월 착수"
-        },
-        {
-          "label": "#4 산업연구 세미나",
-          "status": "대기",
-          "percent": 20,
+          "label": "#4 산업연구 세미나 기획",
+          "status": "기획중",
+          "percent": 25,
           "note": "연 4회 구조·협조채널 정리 · 12/21 워크숍 승인 대기"
-        },
-        {
-          "label": "#5 R&D 수요조사",
-          "status": "대기",
-          "percent": 15,
-          "note": "2026 실적 5건 정리 · 2027 연계 대기"
         }
       ]
     }
@@ -295,7 +283,7 @@
       cfg.projects.forEach((p) => {
         const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
         const filled = Math.round((pct / 100) * dotCount);
-        const isActive = p.status === "진행중";
+        const isActive = p.status === "진행중" || p.status === "기획중";
         if (isActive) activeCount += 1;
         totalPct += pct;
 
