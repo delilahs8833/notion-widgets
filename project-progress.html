@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>프로젝트 진행률 — Blackline Widget</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --ink: #111111;
+      --muted: #6b7280;
+      --line: #111111;
+      --dot-empty-bg: #ffffff;
+      --dot-empty-border: #d1d5db;
+      --dot-filled: #111111;
+      --dot-waiting: #71717a;
+      --accent: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background: transparent;
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      padding: 4px;
+    }
+
+    .window {
+      width: 100%;
+      background: var(--bg);
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 3px 3px 0 var(--line);
+      overflow: hidden;
+    }
+
+    /* 상단 검은 창틀 타이틀 바 */
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 1.5px solid var(--line);
+      background: #fafafa;
+    }
+
+    .titlebar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: 1.2px solid var(--line);
+      background: #ffffff;
+    }
+
+    .dots span:first-child {
+      background: var(--line);
+    }
+
+    .title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meta {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    /* 본문 리스트 */
+    .body {
+      padding: 12px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .item-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .item-label-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .item-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge {
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid var(--line);
+      line-height: 1.3;
+      flex-shrink: 0;
+    }
+
+    .badge.active {
+      background: #eff6ff;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .badge.wait {
+      background: #f4f4f5;
+      border-color: #d4d4d8;
+      color: var(--muted);
+    }
+
+    .item-pct {
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    /* 도트 게이지 바 */
+    .gauge {
+      display: grid;
+      gap: 3px;
+      width: 100%;
+    }
+
+    .dot {
+      height: 7px;
+      border-radius: 1.5px;
+      border: 1px solid var(--dot-empty-border);
+      background: var(--dot-empty-bg);
+      transition: transform 0.12s ease;
+    }
+
+    .dot.filled {
+      border-color: var(--dot-filled);
+      background: var(--dot-filled);
+    }
+
+    .item.is-wait .dot.filled {
+      border-color: var(--dot-waiting);
+      background: var(--dot-waiting);
+    }
+
+    .item-note {
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 하단 푸터 */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      border-top: 1px solid #e5e7eb;
+      background: #fafafa;
+      font-size: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <!-- =========================================================
+       [설정 영역] 아래 JSON의 percent(0~100)나 label만 수정하면
+       우측 %와 도트 게이지 바가 자동으로 즉시 반영됩니다.
+       노션 프로젝트 DB: 43cb4ab4-3fee-8155-a15e-000b134e98e5
+       ========================================================= -->
+  <script id="widget-config" type="application/json">
+    {
+      "title": "PROJECT PROGRESS",
+      "updated": "12.20",
+      "dotCount": 20,
+      "showNotes": false,
+      "projects": [
+        {
+          "label": "#1 Pre-Master 고도화",
+          "status": "진행중",
+          "percent": 85,
+          "note": "초안·HWPX(_1220_2) 완료 · 12/22 행사·12/24 마감"
+        },
+        {
+          "label": "#2 RISE 미래환경",
+          "status": "진행중",
+          "percent": 65,
+          "note": "인터뷰 4곳·조례안 완료 · 보고서 초안·1/4·1/7 인터뷰"
+        },
+        {
+          "label": "#3 BI 콘텐츠",
+          "status": "대기",
+          "percent": 10,
+          "note": "로컬 폴더 이관 완료 · 2027년 1월 착수"
+        },
+        {
+          "label": "#4 산업연구 세미나",
+          "status": "대기",
+          "percent": 20,
+          "note": "연 4회 구조·협조채널 정리 · 12/21 워크숍 승인 대기"
+        },
+        {
+          "label": "#5 R&D 수요조사",
+          "status": "대기",
+          "percent": 15,
+          "note": "2026 실적 5건 정리 · 2027 연계 대기"
+        }
+      ]
+    }
+  </script>
+
+  <div class="window" role="region" aria-label="프로젝트 진행률">
+    <div class="titlebar">
+      <div class="titlebar-left">
+        <div class="dots" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="title" id="widget-title">PROJECT PROGRESS</div>
+      </div>
+      <div class="meta" id="widget-updated"></div>
+    </div>
+
+    <div class="body" id="widget-body"></div>
+
+    <div class="footer">
+      <span id="footer-summary"></span>
+      <span>Blackline · Notion</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const raw = document.getElementById("widget-config").textContent;
+      const cfg = JSON.parse(raw);
+      const dotCount = Number(cfg.dotCount) || 20;
+
+      document.getElementById("widget-title").textContent = cfg.title || "PROJECT PROGRESS";
+      document.getElementById("widget-updated").textContent = cfg.updated ? `UPD ${cfg.updated}` : "";
+
+      const bodyEl = document.getElementById("widget-body");
+      bodyEl.innerHTML = "";
+
+      let activeCount = 0;
+      let totalPct = 0;
+
+      cfg.projects.forEach((p) => {
+        const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
+        const filled = Math.round((pct / 100) * dotCount);
+        const isActive = p.status === "진행중";
+        if (isActive) activeCount += 1;
+        totalPct += pct;
+
+        const item = document.createElement("div");
+        item.className = "item" + (isActive ? "" : " is-wait");
+        if (p.note) item.title = p.note;
+
+        const head = document.createElement("div");
+        head.className = "item-head";
+
+        const labelWrap = document.createElement("div");
+        labelWrap.className = "item-label-wrap";
+
+        const label = document.createElement("span");
+        label.className = "item-label";
+        label.textContent = p.label;
+
+        const badge = document.createElement("span");
+        badge.className = "badge " + (isActive ? "active" : "wait");
+        badge.textContent = p.status || "대기";
+
+        labelWrap.appendChild(label);
+        labelWrap.appendChild(badge);
+
+        const pctEl = document.createElement("span");
+        pctEl.className = "item-pct";
+        pctEl.textContent = `${pct}%`;
+
+        head.appendChild(labelWrap);
+        head.appendChild(pctEl);
+        item.appendChild(head);
+
+        const gauge = document.createElement("div");
+        gauge.className = "gauge";
+        gauge.style.gridTemplateColumns = `repeat(${dotCount}, 1fr)`;
+
+        for (let i = 0; i < dotCount; i++) {
+          const dot = document.createElement("span");
+          dot.className = "dot" + (i < filled ? " filled" : "");
+          gauge.appendChild(dot);
+        }
+        item.appendChild(gauge);
+
+        if (cfg.showNotes && p.note) {
+          const note = document.createElement("div");
+          note.className = "item-note";
+          note.textContent = p.note;
+          item.appendChild(note);
+        }
+
+        bodyEl.appendChild(item);
+      });
+
+      const avg = cfg.projects.length ? Math.round(totalPct / cfg.projects.length) : 0;
+      document.getElementById("footer-summary").textContent =
+        `진행중 ${activeCount} · 전체 ${cfg.projects.length} (평균 ${avg}%)`;
+    })();
+  </script>
+</body>
+</html>
